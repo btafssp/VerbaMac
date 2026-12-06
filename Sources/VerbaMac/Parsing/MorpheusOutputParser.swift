@@ -11,10 +11,8 @@ import Foundation
 /// ```
 enum MorpheusOutputParser: Sendable {
 
-    private static let nlRegex: NSRegularExpression = {
-        // swiftlint:disable:next force_try
-        try! NSRegularExpression(pattern: #"<NL>(.*?)</NL>"#, options: [.dotMatchesLineSeparators])
-    }()
+    private static let nlRegex = try! NSRegularExpression(
+        pattern: #"<NL>(.*?)</NL>"#, options: [.dotMatchesLineSeparators])
 
     static func parse(
         stdout: String,

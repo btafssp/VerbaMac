@@ -28,3 +28,9 @@ jobs:
           [ "$got" = "$want" ] || { echo "error: app says $got, project says $want" >&2; exit 1; }
       - name: Unit tests
         run: swift test
+      - name: No lint suppressions without a linter
+        run: |
+          if [ ! -e .swiftlint.yml ] && grep -rn 'swiftlint:' Sources Tests; then
+            echo "error: swiftlint: comments above suppress nothing (no .swiftlint.yml); cover the case with a test instead" >&2
+            exit 1
+          fi
