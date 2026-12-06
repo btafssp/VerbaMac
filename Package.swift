@@ -23,8 +23,15 @@ let package = Package(
                 .linkedFramework("SwiftUI"),
                 .linkedFramework("AppKit"),
                 .linkedFramework("WebKit"),
-                .linkedFramework("Compression")
+                // Same static libzstd the Xcode project force-loads (cd04d9b).
+                .unsafeFlags(["-Xlinker", "-force_load", "-Xlinker", "ThirdParty/zstd/libzstd.a"])
             ]
+        ),
+        .testTarget(
+            name: "VerbaMacTests",
+            dependencies: ["VerbaMac"],
+            path: "Tests/VerbaMacTests",
+            resources: [.copy("Fixtures")]
         )
     ]
 )
