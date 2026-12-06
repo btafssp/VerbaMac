@@ -4,9 +4,10 @@ import Darwin
 /// Decompress zstd article blobs (SPEC: trained dictionary per language).
 ///
 /// Apple removed `COMPRESSION_ZSTD` from the public Compression.framework API
-/// (macOS 27 / Xcode 27 SDK). Runtime decompress uses **libzstd** via `dlopen`
-/// (the copy bundled in `Contents/Frameworks` first, then Homebrew/`/usr/local`
-/// for development builds). Dictionary frames work when `dictionary` is the trained `zdicts` blob.
+/// (macOS 27 / Xcode 27 SDK), so libzstd is linked statically
+/// (`ThirdParty/zstd/libzstd.a`, `-force_load` in the Xcode project and
+/// Package.swift) and its symbols are looked up in the running image.
+/// Dictionary frames work when `dictionary` is the trained `zdicts` blob.
 enum ZstdCodec: Sendable {
     static func decompress(_ data: Data, dictionary: Data?) -> Data? {
         if data.isEmpty { return nil }
@@ -32,33 +33,11 @@ private final class LibZstd: @unchecked Sendable {
     private let zstdIsError: @convention(c) (Int) -> UInt32
 
     private init() {
-        // Bundled copy first (signed with the app's Team ID, so hardened-runtime
-        // library validation accepts it); system copies only for dev builds.
-        let candidates = [
-            Bundle.main.privateFrameworksPath.map { $0 + "/libzstd.dylib" },
-            Bundle.main.bundlePath + "/Contents/Frameworks/libzstd.dylib",
-            Bundle.main.bundlePath + "/Contents/MacOS/libzstd.dylib",
-            "/opt/homebrew/lib/libzstd.dylib",
-            "/usr/local/lib/libzstd.dylib",
-        ].compactMap { $0 }
-
-        var loaded: UnsafeMutableRawPointer?
-        // Prefer already-linked symbols so a bundled/rpath libzstd does not
-        // depend on dlopen surviving the hardened runtime.
+        // RTLD_DEFAULT: the statically linked libzstd in this binary.
         let rtldDefault = UnsafeMutableRawPointer(bitPattern: -2)
+        var loaded: UnsafeMutableRawPointer?
         if let rtldDefault, dlsym(rtldDefault, "ZSTD_decompress") != nil {
             loaded = rtldDefault
-        }
-        if loaded == nil {
-            for path in candidates {
-                if let h = dlopen(path, RTLD_NOW | RTLD_LOCAL) {
-                    loaded = h
-                    break
-                }
-            }
-        }
-        if loaded == nil {
-            loaded = dlopen("libzstd.dylib", RTLD_NOW | RTLD_LOCAL)
         }
         self.handle = loaded
 
